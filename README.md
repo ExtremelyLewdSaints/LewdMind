@@ -1,7 +1,5 @@
 # LewdMind
 
-![LewdMind](docs/screenshots/01-legion.png)
-
 A local mind map with Legion colors. One Python process, no packages, loopback only.
 
 Desktop first. The page, buttons, and this file are English. Node text may be any language.
@@ -28,7 +26,7 @@ cd ~/projects/lewdmind
 
 Open [http://127.0.0.1:7423/](http://127.0.0.1:7423/). That page is the library. A map opens at `/m/{id}`. `?map=legion` still jumps straight to that map.
 
-Nasty Command Pit has a **LewdMind** row in the Vesper list. Run starts the server when it is down, then opens that page. A second Run leaves a current server alone and opens the page again. If 7423 is an older LewdMind with no library API, or a process that started before the current Python files, Run replaces that process. The page itself is read from disk, so a refresh is enough for HTML and script changes. A Python change needs that replace.
+Nasty Command Pit has a **LewdMind** row in the Vesper list. Run starts `./start.sh` and opens that page. With no arguments the script only runs `python3 -m lewdmind serve --port 7423`. It does not look for an existing process and it does not stop one. If port 7423 is already taken, the new start fails and the process that already has the port keeps it. Stop that process, then run `./start.sh` again. The page is read from disk, so a refresh is enough for HTML and script changes. A Python change loads only when a new process starts.
 
 The first start writes `legion.json` when the folder has no maps, plus a short `README.md` beside the files.
 
@@ -148,3 +146,9 @@ Python 3.10+ from the standard library. Nothing to install.
 ## Later
 
 Not in v1: free edges that are not a parent link, long notes on a node, per-node size, export, more than one machine.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+Copyright (c) 2026 ExtremelyLewdSaints with assistance from Grok (xAI).
