@@ -1,5 +1,7 @@
 # LewdMind
 
+![LewdMind](docs/screenshots/01-map.png)
+
 A local mind map with Legion colors. One Python process, no packages, loopback only.
 
 Desktop first. The page, buttons, and this file are English. Node text may be any language.
