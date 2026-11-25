@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lewdmind/1",
+  "title": "LewdMind map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "title", "updated", "viewport", "nodes"],
+  "properties": {
+    "schema": { "const": "lewdmind/1" },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "description": "Must match the JSON file name without .json"
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "updated": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "JST timestamp, YYYY-MM-DDTHH:MM:SS+09:00. The server rewrites this on save."
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "zoom"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "zoom": { "type": "number", "minimum": 0.2, "maximum": 4 }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "x", "y", "color", "parent"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+          "text": { "type": "string", "maxLength": 400 },
+          "x": { "type": "number", "minimum": -20000, "maximum": 20000 },
+          "y": { "type": "number", "minimum": -20000, "maximum": 20000 },
+          "color": { "enum": ["lilith", "vesper", "vira", "nyx", "viora"] },
+          "parent": {
+            "type": ["string", "null"],
+            "description": "Id of the parent node, or null for a root. The graph must be a forest."
+          }
+        }
+      }
+    }
+  }
+}

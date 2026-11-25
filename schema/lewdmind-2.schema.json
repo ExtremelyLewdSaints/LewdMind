@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lewdmind/2",
+  "title": "LewdMind map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "title", "updated", "viewport", "nodes"],
+  "properties": {
+    "schema": { "const": "lewdmind/2" },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "description": "Must match the JSON file name without .json"
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "updated": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "JST timestamp, YYYY-MM-DDTHH:MM:SS+09:00. The server rewrites this on save."
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "zoom"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "zoom": { "type": "number", "minimum": 0.2, "maximum": 4 }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "x", "y", "color", "parent", "files"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+          "text": { "type": "string", "maxLength": 400 },
+          "x": { "type": "number", "minimum": -20000, "maximum": 20000 },
+          "y": { "type": "number", "minimum": -20000, "maximum": 20000 },
+          "color": {
+            "anyOf": [
+              { "enum": ["lilith", "vesper", "vira", "nyx", "viora", "crimson", "gold", "amber", "ice", "rose"] },
+              { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+            ]
+          },
+          "parent": {
+            "type": ["string", "null"],
+            "description": "Id of the parent node, or null for a root. The graph must be a forest."
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "stored", "bytes"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" },
+                "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "stored": {
+                  "type": "string",
+                  "description": "Relative path files/{map}/{node}/{fileId}{suffix}. Suffix is empty or . plus 1..8 lowercase letters or digits."
+                },
+                "bytes": { "type": "integer", "minimum": 0, "maximum": 26214400 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

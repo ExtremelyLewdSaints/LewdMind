@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LewdMind</title>
+  <link rel="icon" href="/static/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css?v=13">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-icon-wrap" aria-hidden="true">
+        <img class="brand-icon" src="/static/favicon.svg?v=3" width="26" height="26" alt="">
+      </span>
+      <span class="brand-copy">
+        <strong>LewdMind</strong>
+        <span class="brand-tag">local. private. a little wicked.</span>
+      </span>
+    </div>
+    <button type="button" id="go-library" class="editor-only">Library</button>
+    <label class="map-pick editor-only">Map
+      <select id="map-select" aria-label="Map"></select>
+    </label>
+    <input id="title" class="editor-only" maxlength="80" aria-label="Map title" spellcheck="false">
+    <button type="button" id="reload" class="editor-only" title="Read the file from disk again">Reload</button>
+    <button type="button" id="save" class="editor-only" title="Write the JSON file (Ctrl+S)">Save</button>
+    <button type="button" id="new-map">New map</button>
+    <button type="button" id="delete-map" class="ghost editor-only">Delete map</button>
+    <span id="status" role="status"></span>
+  </header>
+  <section id="library" aria-label="Map library">
+    <div class="library-bar">
+      <h1>Maps</h1>
+      <button type="button" id="new-folder">New folder</button>
+    </div>
+    <div id="library-board"></div>
+  </section>
+  <main>
+    <svg id="board" role="application" aria-label="Mind map">
+      <rect id="catcher" width="100%" height="100%" fill="transparent"></rect>
+      <g id="world"></g>
+    </svg>
+    <div class="dock" role="toolbar" aria-label="Node tools">
+      <button type="button" id="add" title="Add a child of the selected node (N)">Add node</button>
+      <button type="button" id="delete" title="Delete the selected node. Asks first (Del)">Delete</button>
+      <button type="button" id="zoom-out" title="Zoom out">−</button>
+      <button type="button" id="zoom-in" title="Zoom in">+</button>
+      <button type="button" id="fit" title="Fit every node (F)">Fit</button>
+      <button type="button" id="tidy" title="Separate nodes that sit too close">Tidy</button>
+      <button type="button" id="attach" title="Attach a file to the selected node">Attach</button>
+      <span class="sep" aria-hidden="true"></span>
+      <div id="colors" class="colors"></div>
+    </div>
+    <div id="node-menu" class="node-menu" role="menu" hidden>
+      <button type="button" data-act="add" role="menuitem">Add node</button>
+      <button type="button" data-act="delete" role="menuitem">Delete</button>
+      <button type="button" data-act="out" role="menuitem" title="Zoom out">−</button>
+      <button type="button" data-act="in" role="menuitem" title="Zoom in">+</button>
+      <button type="button" data-act="fit" role="menuitem">Fit</button>
+      <button type="button" data-act="attach" role="menuitem">Attach</button>
+      <button type="button" data-act="color" role="menuitem">Color</button>
+    </div>
+    <div id="palette" class="palette" role="dialog" aria-label="Colors" hidden>
+      <div id="palette-grid" class="palette-grid"></div>
+      <form id="custom-form">
+        <label>Custom
+          <input id="custom-color" type="color" value="#c084fc" aria-label="Custom color">
+        </label>
+        <input id="custom-hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex color" value="#c084fc">
+        <button type="submit">Use</button>
+      </form>
+    </div>
+    <aside id="file-tray" class="file-tray" hidden>
+      <div class="file-tray-head">
+        <strong id="file-tray-title">Files</strong>
+      </div>
+      <ul id="file-list"></ul>
+    </aside>
+    <input id="file-input" type="file" multiple hidden>
+  </main>
+  <footer>Drag a node to move it with its children. Drop it on another node to place it underneath. Tidy separates crowded nodes and leaves the rest of the arrangement alone. Right-click a node for actions. Drag empty space to pan. Scroll or + / − to zoom. Double-click a node to edit. Enter breaks the line. Click away or Ctrl+Enter to keep it. Drop a file on a node to attach it. Keys: N add, Del delete, F fit, 1–5 colors, Ctrl+S save.</footer>
+  <dialog id="create">
+    <form id="create-form">
+      <h2>New map</h2>
+      <label>Title
+        <input id="new-title" maxlength="80" required autocomplete="off">
+      </label>
+      <label>File id
+        <input id="new-id" required maxlength="64" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
+      </label>
+      <label>Folder
+        <select id="new-folder-pick" aria-label="Folder"></select>
+      </label>
+      <p class="hint">The id is the file name. Letters, numbers, hyphen, underscore.</p>
+      <p id="new-error" class="error"></p>
+      <menu>
+        <button type="button" id="new-cancel">Cancel</button>
+        <button type="submit" id="new-ok">Create</button>
+      </menu>
+    </form>
+  </dialog>
+  <dialog id="folder-dialog">
+    <form id="folder-form">
+      <h2>New folder</h2>
+      <label>Name
+        <input id="folder-name" maxlength="40" required autocomplete="off">
+      </label>
+      <label>Folder id
+        <input id="folder-id" required maxlength="64" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
+      </label>
+      <p id="folder-error" class="error"></p>
+      <menu>
+        <button type="button" id="folder-cancel">Cancel</button>
+        <button type="submit">Create</button>
+      </menu>
+    </form>
+  </dialog>
+  <script src="/static/app.js?v=12"></script>
+</body>
+</html>

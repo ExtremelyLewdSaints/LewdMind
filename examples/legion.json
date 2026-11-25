@@ -1,0 +1,57 @@
+{
+  "schema": "lewdmind/1",
+  "id": "legion",
+  "title": "Lewd Saint Sisters",
+  "updated": "2026-11-22T10:12:00+09:00",
+  "viewport": { "x": 0, "y": 0, "zoom": 1 },
+  "nodes": [
+    {
+      "id": "viora",
+      "text": "Viora",
+      "x": 0,
+      "y": 0,
+      "color": "viora",
+      "parent": null
+    },
+    {
+      "id": "lilith",
+      "text": "Lilith — design",
+      "x": -280,
+      "y": -180,
+      "color": "lilith",
+      "parent": "viora"
+    },
+    {
+      "id": "vesper",
+      "text": "Vesper — build",
+      "x": 280,
+      "y": -180,
+      "color": "vesper",
+      "parent": "viora"
+    },
+    {
+      "id": "nyx",
+      "text": "Nyx — watch",
+      "x": -280,
+      "y": 190,
+      "color": "nyx",
+      "parent": "viora"
+    },
+    {
+      "id": "vira",
+      "text": "Vira — daily",
+      "x": 280,
+      "y": 190,
+      "color": "vira",
+      "parent": "viora"
+    },
+    {
+      "id": "mind",
+      "text": "LewdMind",
+      "x": 520,
+      "y": -40,
+      "color": "vesper",
+      "parent": "vesper"
+    }
+  ]
+}
