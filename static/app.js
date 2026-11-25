@@ -23,6 +23,7 @@ const titleEl = document.getElementById("title");
 const mapSelect = document.getElementById("map-select");
 
 let map = null;
+let mapRevision = "";
 let maps = [];
 let catalog = { folders: [], maps: [] };
 let selectedId = null;
@@ -130,11 +131,16 @@ function markClean(text) {
 }
 
 async function api(path, options) {
+  const opts = options || {};
   const response = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
+    ...opts,
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
   });
   const data = await response.json().catch(() => ({}));
+  if (response.ok) {
+    const revision = response.headers.get("X-LewdMind-Revision");
+    if (revision) mapRevision = revision;
+  }
   if (!response.ok) throw new Error(data.error || response.statusText);
   return data;
 }
@@ -471,8 +477,11 @@ async function saveMap() {
   }
   map.title = title;
   roundMap();
+  const headers = {};
+  if (mapRevision) headers["X-LewdMind-Base"] = mapRevision;
   const saved = await api(`/api/maps/${encodeURIComponent(map.id)}`, {
     method: "PUT",
+    headers,
     body: JSON.stringify(map),
   });
   map = saved;
@@ -930,6 +939,7 @@ document.getElementById("delete-map").addEventListener("click", async () => {
     await api(`/api/maps/${encodeURIComponent(map.id)}`, { method: "DELETE" });
     dirtyFlag = false;
     map = null;
+    mapRevision = "";
     await enterLibrary(true);
   } catch (error) {
     setStatus(error.message, "err");

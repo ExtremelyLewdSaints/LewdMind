@@ -34,6 +34,12 @@ The first start writes `legion.json` when the folder has no maps, plus a short `
 
 Stop the server with Ctrl+C. `./start.sh serve --port 7430` uses another port. The process refuses any host other than loopback.
 
+## Conflicts and logs
+
+A save does not overwrite a map that changed after it was loaded. The page sends the revision from that load. If the file differs, the server returns `409` and `map changed on disk; reload before saving`. The open tab keeps its edits. **Reload** reads the file again and drops those edits. A client that omits the revision is checked against the `updated` timestamp instead. The CLI takes the revision between load and save.
+
+Request lines still go to stdout. The same lines are appended to `lewdmind.log` in the maps directory (`~/obsidian-vault/VioraTask/MindMaps/lewdmind.log`, or `LEWDMIND_MAPS`). At 1 MB the file is truncated, then the new line is written.
+
 ## Library
 
 `/` lists every map. **New folder** adds a shelf. Each card can move a map into a folder or back to Unfiled. Deleting a folder does not delete its maps.

@@ -7,6 +7,7 @@ Unknown keys are rejected so a hand edit cannot silently change shape.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -72,6 +73,10 @@ App and field rules: `~/projects/lewdmind/README.md`
 
 class MapError(ValueError):
     """A map document or edit broke the schema."""
+
+
+class Conflict(Exception):
+    """The map file changed after this copy was loaded."""
 
 
 def maps_dir() -> Path:
@@ -289,6 +294,31 @@ def _map_path(map_id: str, directory: Path | None) -> Path:
     return folder / f"{map_id}.json"
 
 
+def file_revision(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def map_revision(map_id: str, directory: Path | None = None) -> str:
+    path = _map_path(map_id, directory)
+    if not path.is_file():
+        raise FileNotFoundError(map_id)
+    return file_revision(path)
+
+
+def _reject_stale(path: Path, doc: dict, base: str | None) -> None:
+    message = "map changed on disk; reload before saving"
+    if base is not None:
+        if base != file_revision(path):
+            raise Conflict(message)
+        return
+    try:
+        on_disk = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise Conflict(message) from exc
+    if not isinstance(on_disk, dict) or on_disk.get("updated") != doc.get("updated"):
+        raise Conflict(message)
+
+
 def load_map(map_id: str, directory: Path | None = None) -> dict:
     path = _map_path(map_id, directory)
     if not path.is_file():
@@ -302,12 +332,14 @@ def load_map(map_id: str, directory: Path | None = None) -> dict:
     return doc
 
 
-def save_map(doc: dict, directory: Path | None = None) -> dict:
+def save_map(doc: dict, directory: Path | None = None, base: str | None = None) -> dict:
     folder = directory or maps_dir()
     folder.mkdir(parents=True, exist_ok=True)
     clean = validate(doc)
-    clean["updated"] = now_iso()
     path = _map_path(clean["id"], folder)
+    if path.is_file():
+        _reject_stale(path, clean, base)
+    clean["updated"] = now_iso()
     payload = json.dumps(clean, indent=2, ensure_ascii=False) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".lewdmind-", suffix=".json", dir=folder)
     tmp_path = Path(tmp_name)

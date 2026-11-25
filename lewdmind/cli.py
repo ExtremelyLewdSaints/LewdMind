@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from lewdmind.model import (
+    Conflict,
     MapError,
     add_folder,
     add_node,
@@ -21,6 +22,7 @@ from lewdmind.model import (
     library_view,
     list_maps,
     load_map,
+    map_revision,
     maps_dir,
     move_node,
     place_map,
@@ -121,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["LEWDMIND_MAPS"] = args.maps
     try:
         return _run(args)
-    except (MapError, OSError, json.JSONDecodeError) as exc:
+    except (MapError, Conflict, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -156,6 +158,7 @@ def _run(args: argparse.Namespace) -> int:
         return 0
     if cmd == "add-node":
         doc = load_map(args.map_id)
+        base = map_revision(args.map_id)
         parent = args.parent or None
         doc = add_node(
             doc,
@@ -166,7 +169,7 @@ def _run(args: argparse.Namespace) -> int:
             y=args.y,
             node_id=args.node_id,
         )
-        save_map(doc)
+        save_map(doc, base=base)
         print(doc["nodes"][-1]["id"])
         return 0
     if cmd == "set-text":
@@ -226,7 +229,8 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _edit(map_id: str, mutate) -> int:
-    doc = mutate(load_map(map_id))
-    save_map(doc)
+    doc = load_map(map_id)
+    base = map_revision(map_id)
+    save_map(mutate(doc), base=base)
     print(map_id)
     return 0

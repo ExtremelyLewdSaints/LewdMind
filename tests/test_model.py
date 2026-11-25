@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from lewdmind.cli import main
 from lewdmind.model import (
     EXAMPLE_PATH,
+    Conflict,
     MapError,
     add_folder,
     add_node,
@@ -31,13 +32,14 @@ from lewdmind.model import (
     detach_file,
     library_view,
     load_map,
+    map_revision,
     place_map,
     save_map,
     set_parent,
     set_text,
     validate,
 )
-from lewdmind.server import make_server
+from lewdmind.server import append_log, make_server
 
 JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
@@ -101,6 +103,28 @@ class ModelTests(unittest.TestCase):
             (folder / "notes.json").write_text(json.dumps(loaded), encoding="utf-8")
             with self.assertRaises(MapError):
                 load_map("notes", folder)
+
+    def test_save_rejects_a_stale_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            doc = create_map("notes", "Night notes", folder)
+            stale = json.loads(json.dumps(doc))
+            path = folder / "notes.json"
+            path.write_text(
+                path.read_text(encoding="utf-8").replace(doc["updated"], "2000-01-01T00:00:00+09:00"),
+                encoding="utf-8",
+            )
+            stale["title"] = "Lost"
+            with self.assertRaises(Conflict):
+                save_map(stale, folder)
+            self.assertEqual(load_map("notes", folder)["title"], "Night notes")
+            base = map_revision("notes", folder)
+            edited = load_map("notes", folder)
+            path.write_text(path.read_text(encoding="utf-8").replace("Night notes", "Hand"), encoding="utf-8")
+            edited["title"] = "Lost again"
+            with self.assertRaises(Conflict):
+                save_map(edited, folder, base=base)
+            self.assertIn("Hand", path.read_text(encoding="utf-8"))
 
     def test_text_keeps_manual_breaks(self):
         broken = sample()
@@ -208,13 +232,16 @@ class ServerTests(unittest.TestCase):
         self.tmp.cleanup()
         os.environ.pop("LEWDMIND_MAPS", None)
 
-    def request(self, method, path, payload=None):
+    def request(self, method, path, payload=None, headers=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
+        hdrs = {"Content-Type": "application/json"}
+        if headers:
+            hdrs.update(headers)
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}{path}",
             data=data,
             method=method,
-            headers={"Content-Type": "application/json"},
+            headers=hdrs,
         )
         try:
             with urllib.request.urlopen(req, timeout=5) as response:
@@ -296,6 +323,32 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 200)
         code, again = self.request("GET", "/api/maps/demo")
         self.assertEqual(again["nodes"][0]["files"], [])
+
+    def test_conflict_returns_409_and_log_is_written(self):
+        code, _ = self.request("POST", "/api/maps", {"id": "demo", "title": "Demo"})
+        self.assertEqual(code, 201)
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/maps/demo", timeout=5) as response:
+            loaded = json.loads(response.read().decode("utf-8"))
+            revision = response.headers["X-LewdMind-Revision"]
+        self.assertEqual(len(revision), 64)
+        path = Path(self.tmp.name) / "demo.json"
+        path.write_text(path.read_text(encoding="utf-8").replace("Demo", "Other"), encoding="utf-8")
+        code, error = self.request(
+            "PUT",
+            "/api/maps/demo",
+            loaded,
+            {"X-LewdMind-Base": revision},
+        )
+        self.assertEqual(code, 409)
+        self.assertIn("reload", error["error"])
+        self.assertIn("Other", path.read_text(encoding="utf-8"))
+        log = Path(self.tmp.name) / "lewdmind.log"
+        self.assertIn("[lewdmind]", log.read_text(encoding="utf-8"))
+        folder = Path(self.tmp.name) / "logcheck"
+        folder.mkdir()
+        (folder / "lewdmind.log").write_text("x" * 50, encoding="utf-8")
+        append_log("kept", folder, limit=40)
+        self.assertEqual((folder / "lewdmind.log").read_text(encoding="utf-8"), "kept\n")
 
 
 if __name__ == "__main__":

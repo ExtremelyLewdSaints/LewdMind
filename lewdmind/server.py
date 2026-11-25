@@ -13,6 +13,7 @@ from lewdmind.model import (
     MAX_BYTES,
     MAX_FILE_BYTES,
     SCHEMA,
+    Conflict,
     MapError,
     Missing,
     add_folder,
@@ -23,6 +24,8 @@ from lewdmind.model import (
     find_blob,
     library_view,
     load_map,
+    map_revision,
+    maps_dir,
     place_map,
     rename_folder,
     save_map,
@@ -30,6 +33,9 @@ from lewdmind.model import (
     store_blob,
     validate,
 )
+
+LOG_NAME = "lewdmind.log"
+LOG_MAX_BYTES = 1_000_000
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 _ID = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
@@ -63,12 +69,30 @@ TYPES = {
 }
 
 
+def append_log(line: str, folder: Path | None = None, limit: int = LOG_MAX_BYTES) -> None:
+    try:
+        directory = folder or maps_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / LOG_NAME
+        if path.is_file() and path.stat().st_size >= limit:
+            path.write_text("", encoding="utf-8")
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(line.rstrip("\n") + "\n")
+    except OSError:
+        return
+
+
+def emit(line: str) -> None:
+    print(line, flush=True)
+    append_log(line)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "LewdMind/1.0"
 
     def log_message(self, fmt: str, *args) -> None:
-        print(f"[lewdmind] {self.address_string()} {fmt % args}", flush=True)
+        emit(f"[lewdmind] {self.address_string()} {fmt % args}")
 
     def do_GET(self) -> None:
         self._guard(self._get)
@@ -102,7 +126,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         match = MAP_PATH.fullmatch(path)
         if match:
-            self._json(200, load_map(match.group(1)))
+            map_id = match.group(1)
+            self._json(200, load_map(map_id), self._revision(map_id))
             return
         self._json(404, {"error": "not found"})
 
@@ -116,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
             folder_id = body.get("folder")
             if folder_id:
                 place_map(doc["id"], str(folder_id))
-            self._json(201, doc)
+            self._json(201, doc, self._revision(doc["id"]))
             return
         if path == "/api/folders":
             body = self._read_json()
@@ -164,7 +189,10 @@ class Handler(BaseHTTPRequestHandler):
         body["schema"] = SCHEMA
         load_map(map_id)
         clean = validate(body)
-        self._json(200, save_map(clean))
+        raw_base = self.headers.get("X-LewdMind-Base")
+        base = raw_base.strip() if isinstance(raw_base, str) and raw_base.strip() else None
+        saved = save_map(clean, base=base)
+        self._json(200, saved, self._revision(map_id))
 
     def _delete(self) -> None:
         path = urlparse(self.path).path
@@ -245,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": str(exc)})
         except FileNotFoundError:
             self._json(404, {"error": "map not found"})
+        except Conflict as exc:
+            self._json(409, {"error": str(exc)})
         except MapError as exc:
             self._json(400, {"error": str(exc)})
         except json.JSONDecodeError:
@@ -252,16 +282,22 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             self._json(400, {"error": "bad request"})
 
-    def _json(self, code: int, payload: dict) -> None:
-        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self._bytes(code, data, "application/json; charset=utf-8")
+    def _revision(self, map_id: str) -> dict[str, str]:
+        return {"X-LewdMind-Revision": map_revision(map_id)}
 
-    def _bytes(self, code: int, data: bytes, content_type: str) -> None:
+    def _json(self, code: int, payload: dict, extra: dict[str, str] | None = None) -> None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._bytes(code, data, "application/json; charset=utf-8", extra)
+
+    def _bytes(self, code: int, data: bytes, content_type: str, extra: dict[str, str] | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if extra:
+            for key, value in extra.items():
+                self.send_header(key, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -280,10 +316,11 @@ def serve(host: str = "127.0.0.1", port: int = 7423) -> None:
     seed_if_empty()
     httpd = make_server(host, port)
     bound = httpd.server_address[1]
-    print(f"LewdMind  http://127.0.0.1:{bound}/", flush=True)
+    emit(f"LewdMind  http://127.0.0.1:{bound}/")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nLewdMind stopped", flush=True)
+        append_log("LewdMind stopped")
     finally:
         httpd.server_close()
