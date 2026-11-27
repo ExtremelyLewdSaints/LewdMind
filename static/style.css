@@ -34,6 +34,8 @@ html, body {
 }
 
 header {
+  position: relative;
+  z-index: 8;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -177,13 +179,92 @@ header button.ghost:hover {
 }
 
 .map-pick {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
   color: var(--muted);
   font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.map-menu-wrap { position: relative; }
+
+header #map-menu-btn {
+  position: relative;
+  min-width: 168px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  border-radius: 10px;
+  padding: 7px 28px 7px 12px;
+  background: #08030e;
+  color: #f5e8f2;
+  border-color: #3a1848;
+}
+
+header #map-menu-btn::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 46%;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+#map-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 9;
+  min-width: 168px;
+  max-width: 280px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+  color: #f5e8f2;
+  background: #12081c;
+  border: 1px solid #ff2d95;
+  border-radius: 12px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
+}
+
+#map-menu[hidden] { display: none; }
+
+#map-menu [role="option"] {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#map-menu [role="option"]:hover,
+#map-menu [role="option"]:focus {
+  background: rgba(255, 45, 149, 0.14);
+  outline: none;
+}
+
+#map-menu [aria-selected="true"] { color: #ff5aad; }
+
+#map-menu [aria-disabled="true"] {
+  color: #a88aaa;
+  cursor: default;
 }
 
 select, input, button {
@@ -198,7 +279,7 @@ select, #title, .node-edit, dialog input {
   padding: 7px 10px;
 }
 
-#map-select { max-width: 180px; }
+
 
 #title {
   flex: 1;
@@ -276,6 +357,15 @@ main {
 .node foreignObject {
   pointer-events: none;
   overflow: visible;
+}
+
+.node-link {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .card { stroke-width: 1.5; }

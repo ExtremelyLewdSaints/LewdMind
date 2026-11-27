@@ -37,6 +37,7 @@ HEX_COLOR = re.compile(r"^#[0-9a-f]{6}$")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 SUFFIX_RE = re.compile(r"\.[a-z0-9]{1,8}")
 MAX_TEXT = 400
+MAX_LINK = 500
 MAX_LINES = 12
 MAX_TITLE = 80
 MAX_FOLDER = 40
@@ -52,8 +53,8 @@ ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_PATH = ROOT / "examples" / "legion.json"
 
 TOP_FIELDS = {"schema", "id", "title", "updated", "viewport", "nodes"}
-NODE_FIELDS = {"id", "text", "x", "y", "color", "parent", "files"}
-NODE_REQUIRED = NODE_FIELDS - {"files"}
+NODE_FIELDS = {"id", "text", "x", "y", "color", "parent", "files", "link"}
+NODE_REQUIRED = NODE_FIELDS - {"files", "link"}
 FILE_FIELDS = {"id", "name", "stored", "bytes"}
 VIEW_FIELDS = {"x", "y", "zoom"}
 
@@ -64,6 +65,7 @@ One JSON file per map. The file name is `{id}.json` and the `id` field inside mu
 Schema: `lewdmind/2`. Version 1 files still open. Colors: a preset name, or `#rrggbb`.
 `parent` is another node id, or `null` for a root. Do not make cycles.
 Each node has `files`: `{id, name, stored, bytes}`. Bytes live in `files/{map}/{node}/`.
+`link` is optional. An empty string means no link. A set link is an `obsidian://` URI.
 
 Folders are `_library.json` (`lewdmind-library/1`), not a map.
 
@@ -257,6 +259,21 @@ def _file_record(item: object, map_id: str, node_id: str) -> dict:
     return {"id": file_id, "name": name, "stored": stored, "bytes": size}
 
 
+def normalize_link(value: object) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise MapError("link must be an obsidian URI")
+    link = value.strip()
+    if not link:
+        return ""
+    if len(link) > MAX_LINK or any(char.isspace() for char in link):
+        raise MapError("link must be an obsidian URI")
+    if not link.startswith("obsidian://"):
+        raise MapError("link must start with obsidian://")
+    return link
+
+
 def _node(item: object, map_id: str) -> dict:
     if not isinstance(item, dict):
         raise MapError("node must be an object")
@@ -285,6 +302,7 @@ def _node(item: object, map_id: str) -> dict:
         "color": color,
         "parent": parent,
         "files": files,
+        "link": normalize_link(item.get("link", "")),
     }
 
 

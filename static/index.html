@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LewdMind</title>
   <link rel="icon" href="/static/favicon.svg?v=3" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css?v=13">
+  <link rel="stylesheet" href="/static/style.css?v=15">
 </head>
 <body>
   <header>
@@ -19,9 +19,13 @@
       </span>
     </div>
     <button type="button" id="go-library" class="editor-only">Library</button>
-    <label class="map-pick editor-only">Map
-      <select id="map-select" aria-label="Map"></select>
-    </label>
+    <div class="map-pick editor-only">
+      <span>Map</span>
+      <div class="map-menu-wrap">
+        <button type="button" id="map-menu-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="map-menu">Map</button>
+        <ul id="map-menu" role="listbox" hidden></ul>
+      </div>
+    </div>
     <input id="title" class="editor-only" maxlength="80" aria-label="Map title" spellcheck="false">
     <button type="button" id="reload" class="editor-only" title="Read the file from disk again">Reload</button>
     <button type="button" id="save" class="editor-only" title="Write the JSON file (Ctrl+S)">Save</button>
@@ -79,7 +83,7 @@
     </aside>
     <input id="file-input" type="file" multiple hidden>
   </main>
-  <footer>Drag a node to move it with its children. Drop it on another node to place it underneath. Tidy separates crowded nodes and leaves the rest of the arrangement alone. Right-click a node for actions. Drag empty space to pan. Scroll or + / − to zoom. Double-click a node to edit. Enter breaks the line. Click away or Ctrl+Enter to keep it. Drop a file on a node to attach it. Keys: N add, Del delete, F fit, 1–5 colors, Ctrl+S save.</footer>
+  <footer>Drag a node to move it with its children. Drop it on another node to place it underneath. Tidy separates crowded nodes and leaves the rest of the arrangement alone. Right-click a node for actions. Drag empty space to pan. Scroll or + / − to zoom. Double-click a node to edit. Enter breaks the line. Click away or Ctrl+Enter to keep it. An http or https address in the text opens in a new tab. Click a linked title once to open it in Obsidian. A second click still edits. Drop a file on a node to attach it. Keys: N add, Del delete, F fit, 1–5 colors, Ctrl+S save.</footer>
   <dialog id="create">
     <form id="create-form">
       <h2>New map</h2>
@@ -116,6 +120,6 @@
       </menu>
     </form>
   </dialog>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>

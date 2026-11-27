@@ -142,6 +142,20 @@ class ModelTests(unittest.TestCase):
             save_map(doc, folder)
             self.assertEqual(load_map("notes", folder)["nodes"][0]["text"], "alpha\nbeta")
 
+    def test_link_is_an_obsidian_uri(self):
+        plain = sample()
+        self.assertEqual(validate(plain)["nodes"][0]["link"], "")
+        linked = sample()
+        linked["nodes"][0]["link"] = "obsidian://open?vault=obsidian-vault&file=Note.md"
+        self.assertEqual(
+            validate(linked)["nodes"][0]["link"],
+            "obsidian://open?vault=obsidian-vault&file=Note.md",
+        )
+        web = sample()
+        web["nodes"][0]["link"] = "https://example.com"
+        with self.assertRaises(MapError):
+            validate(web)
+
     def test_preset_and_hex_colors(self):
         named = sample()
         named["nodes"][0]["color"] = "gold"

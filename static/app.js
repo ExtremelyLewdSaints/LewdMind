@@ -20,7 +20,8 @@ const svg = document.getElementById("board");
 const world = document.getElementById("world");
 const statusEl = document.getElementById("status");
 const titleEl = document.getElementById("title");
-const mapSelect = document.getElementById("map-select");
+const mapMenuBtn = document.getElementById("map-menu-btn");
+const mapMenu = document.getElementById("map-menu");
 
 let map = null;
 let mapRevision = "";
@@ -107,6 +108,36 @@ function nodeBox(text, fileCount) {
 function nodeLabel(node) {
   if (editor && editor.id === node.id) return editor.input.value;
   return node.text;
+}
+
+function appendUrlText(parent, text) {
+  const pattern = /https?:\/\/[^\s<>"']+/gi;
+  let cursor = 0;
+  for (const match of text.matchAll(pattern)) {
+    const raw = match[0];
+    const index = match.index;
+    let href = raw;
+    while (href.length > "https://".length && /[),.;:!?]$/.test(href)) href = href.slice(0, -1);
+    if (!/^https?:\/\//i.test(href)) {
+      if (index > cursor) parent.append(document.createTextNode(text.slice(cursor, index)));
+      parent.append(document.createTextNode(raw));
+      cursor = index + raw.length;
+      continue;
+    }
+    if (index > cursor) parent.append(document.createTextNode(text.slice(cursor, index)));
+    const link = document.createElementNS("http://www.w3.org/1999/xhtml", "a");
+    link.setAttribute("class", "node-link");
+    link.setAttribute("href", href);
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+    link.textContent = href;
+    link.addEventListener("click", (event) => event.preventDefault());
+    parent.append(link);
+    const tail = raw.slice(href.length);
+    if (tail) parent.append(document.createTextNode(tail));
+    cursor = index + raw.length;
+  }
+  if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
 }
 
 function findNode(id) {
@@ -227,8 +258,17 @@ function render() {
       });
       const label = document.createElementNS("http://www.w3.org/1999/xhtml", "div");
       label.setAttribute("class", "node-label");
-      label.textContent = box.raw;
-      holder.append(label);
+      if (node.link) {
+        const link = document.createElementNS("http://www.w3.org/1999/xhtml", "a");
+        link.setAttribute("class", "node-label node-link");
+        link.setAttribute("href", node.link);
+        link.textContent = box.raw;
+        link.addEventListener("click", (event) => event.preventDefault());
+        holder.append(link);
+      } else {
+        appendUrlText(label, box.raw);
+        holder.append(label);
+      }
       group.append(holder);
     }
     if (count) {
@@ -333,6 +373,7 @@ function addNode() {
     color: brush,
     parent: parent ? parent.id : null,
     files: [],
+    link: "",
   };
   map.nodes.push(node);
   selectedId = node.id;
@@ -488,20 +529,56 @@ async function saveMap() {
   titleEl.value = map.title;
   markClean("Saved");
   await refreshList();
-  mapSelect.value = map.id;
+  setChosenMap(map.id);
+}
+
+function mapRowLabel(row) {
+  return row.error ? `${row.id} (unreadable)` : row.title;
+}
+
+function closeMapMenu() {
+  mapMenu.hidden = true;
+  mapMenuBtn.setAttribute("aria-expanded", "false");
+}
+
+function setChosenMap(id) {
+  const row = maps.find((item) => item.id === id);
+  mapMenuBtn.dataset.id = id || "";
+  mapMenuBtn.textContent = row ? mapRowLabel(row) : (id || "Map");
+  for (const item of mapMenu.querySelectorAll("[role='option']")) {
+    item.setAttribute("aria-selected", item.dataset.map === id ? "true" : "false");
+  }
+}
+
+function chooseMap(id) {
+  closeMapMenu();
+  openMap(id, false).then((opened) => {
+    if (opened) enterEditor(id);
+    else if (map) setChosenMap(map.id);
+  }).catch((error) => {
+    if (map) setChosenMap(map.id);
+    setStatus(error.message, "err");
+  });
 }
 
 async function refreshList() {
   const payload = await api("/api/maps");
   maps = payload.maps;
-  mapSelect.replaceChildren();
+  mapMenu.replaceChildren();
   for (const row of maps) {
-    const option = document.createElement("option");
-    option.value = row.id;
-    option.textContent = row.error ? `${row.id} (unreadable)` : row.title;
-    if (row.error) option.disabled = true;
-    mapSelect.append(option);
+    const item = document.createElement("li");
+    item.setAttribute("role", "option");
+    item.dataset.map = row.id;
+    item.tabIndex = -1;
+    item.textContent = mapRowLabel(row);
+    if (row.error) item.setAttribute("aria-disabled", "true");
+    item.addEventListener("click", () => {
+      if (row.error) return;
+      chooseMap(row.id);
+    });
+    mapMenu.append(item);
   }
+  if (map) setChosenMap(map.id);
 }
 
 async function openMap(id, force) {
@@ -509,7 +586,7 @@ async function openMap(id, force) {
   if (!force && dirtyFlag && map && map.id !== id) {
     const discard = window.confirm("Discard unsaved changes on this map?");
     if (!discard) {
-      mapSelect.value = map.id;
+      setChosenMap(map.id);
       return false;
     }
   }
@@ -523,7 +600,7 @@ async function openMap(id, force) {
   render();
   if (shouldFit && !fit(false)) requestAnimationFrame(() => fit(false));
   markClean("Loaded");
-  mapSelect.value = id;
+  setChosenMap(id);
   return true;
 }
 
@@ -677,6 +754,7 @@ svg.addEventListener("pointerdown", (event) => {
     const node = findNode(id);
     selectedId = id;
     brush = node.color;
+    const linkEl = event.target.closest && event.target.closest(".node-link");
     drag = {
       kind: "node",
       id,
@@ -690,6 +768,8 @@ svg.addEventListener("pointerdown", (event) => {
       travel: 0,
       hover: null,
       blocked: false,
+      onLink: Boolean(linkEl),
+      linkHref: linkEl ? (linkEl.getAttribute("href") || "") : "",
     };
     render();
   } else {
@@ -775,6 +855,13 @@ function endDrag() {
       setTimeout(() => {
         if (!drag && map && findNode(tapped)) openEditor(tapped);
       }, 0);
+    } else if (finished.onLink && finished.linkHref) {
+      lastTap = { id: finished.id, time: now };
+      if (/^https?:\/\//i.test(finished.linkHref)) {
+        window.open(finished.linkHref, "_blank", "noopener,noreferrer");
+      } else if (/^obsidian:\/\//i.test(finished.linkHref)) {
+        window.location.assign(finished.linkHref);
+      }
     } else {
       lastTap = { id: finished.id, time: now };
     }
@@ -924,11 +1011,20 @@ titleEl.addEventListener("input", () => {
   markDirty();
 });
 
-mapSelect.addEventListener("change", () => {
-  const id = mapSelect.value;
-  openMap(id, false).then((opened) => {
-    if (opened) enterEditor(id);
-  }).catch((error) => setStatus(error.message, "err"));
+mapMenuBtn.addEventListener("click", () => {
+  const open = mapMenu.hidden;
+  if (!open) {
+    closeMapMenu();
+    return;
+  }
+  mapMenu.hidden = false;
+  mapMenuBtn.setAttribute("aria-expanded", "true");
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (mapMenu.hidden) return;
+  if (event.target.closest && event.target.closest(".map-menu-wrap")) return;
+  closeMapMenu();
 });
 
 document.getElementById("delete-map").addEventListener("click", async () => {
@@ -990,7 +1086,8 @@ document.getElementById("create-form").addEventListener("submit", async (event) 
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (!nodeMenu.hidden || !palette.hidden)) {
+  if (event.key === "Escape" && (!mapMenu.hidden || !nodeMenu.hidden || !palette.hidden)) {
+    closeMapMenu();
     hideMenu();
     hidePalette();
     event.preventDefault();

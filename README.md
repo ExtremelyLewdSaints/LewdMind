@@ -51,7 +51,7 @@ Folders live in `_library.json`, not in the map files. The stem `_library` is no
 - Drag a node to move it. Every child and grandchild moves by the same amount, so the cluster keeps its shape. Drop it on another node to make that node the parent. A node cannot sit under itself or under one of its own children. Drag empty space to pan. Scroll to zoom. **+** and **−** zoom around the center. **Fit** frames every node.
 - **Tidy** keeps the current arrangement and pushes apart nodes whose cards are closer than a small gap. It does not pull distant nodes together.
 - **Add node** (N) adds a child of the selection, or a new root when nothing is selected.
-- Double-click or Enter edits the label. Enter inside the label breaks the line. Click away or Ctrl+Enter keeps it. Escape puts the old text back. Delete asks first, on the button and on the Del key. It then removes the node and reparents its children onto the deleted node's parent. The last node stays.
+- Double-click or Enter edits the label. Enter inside the label breaks the line. Click away or Ctrl+Enter keeps it. Escape puts the old text back. An `http://` or `https://` address in the label opens in a new tab. The file still stores that address as ordinary text. Delete asks first, on the button and on the Del key. It then removes the node and reparents its children onto the deleted node's parent. The last node stays.
 - **Attach** (or drop a file on a node) stores up to 20 files, 25 MB each. The link is kept on the next **Save**. **Remove** drops it from the node; Save deletes the bytes.
 - A count sits on a node that has files. The tray lists the selected node's files.
 - Right-click a node for Add node, Delete, zoom, Fit, Attach, and Color.
