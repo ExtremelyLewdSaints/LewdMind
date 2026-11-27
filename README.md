@@ -1,6 +1,8 @@
 # LewdMind
 
-![LewdMind](docs/screenshots/01-map.png)
+![Library. Maps sit in folders. Shelves is inside Legion, and two maps stay Unfiled.](docs/screenshots/01-library.png)
+
+![Map. A line joins each node to the one under it.](docs/screenshots/01-map.png)
 
 A local mind map with Legion colors. One Python process, no packages, loopback only.
 
