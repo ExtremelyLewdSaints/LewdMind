@@ -68,6 +68,7 @@ Each node has `files`: `{id, name, stored, bytes}`. Bytes live in `files/{map}/{
 `link` is optional. An empty string means no link. A set link is an `obsidian://` URI.
 
 Folders are `_library.json` (`lewdmind-library/1`), not a map.
+A folder `parent` is another folder id, or `null` for a top shelf. Do not make cycles.
 
 App and field rules: `~/projects/lewdmind/README.md`
 """
@@ -673,13 +674,21 @@ def validate_catalog(doc: object) -> dict:
     folders = []
     seen: set[str] = set()
     for item in raw_folders:
-        if not isinstance(item, dict) or set(item) != {"id", "name"}:
+        if not isinstance(item, dict) or not {"id", "name"} <= set(item) or set(item) - {"id", "name", "parent"}:
             raise MapError("folder must contain id and name")
         folder_id = check_id(item["id"], "folder id")
         if folder_id in seen:
             raise MapError("folder ids must be unique")
         seen.add(folder_id)
-        folders.append({"id": folder_id, "name": _clean_line(item["name"], "folder name", MAX_FOLDER, allow_empty=False)})
+        parent = item.get("parent", None)
+        if parent is not None:
+            parent = check_id(parent, "parent")
+        folders.append({
+            "id": folder_id,
+            "name": _clean_line(item["name"], "folder name", MAX_FOLDER, allow_empty=False),
+            "parent": parent,
+        })
+    _reject_folder_cycles(folders)
     raw_placement = doc["placement"]
     if not isinstance(raw_placement, dict):
         raise MapError("placement must be an object")
@@ -694,6 +703,36 @@ def validate_catalog(doc: object) -> dict:
         "folders": folders,
         "placement": placement,
     }
+
+
+def _reject_folder_cycles(folders: list[dict]) -> None:
+    by_id = {item["id"]: item for item in folders}
+    for item in folders:
+        parent = item["parent"]
+        if parent is not None and parent not in by_id:
+            raise MapError(f"folder {item['id']} points at missing parent {parent}")
+        seen: set[str] = set()
+        cursor: str | None = item["id"]
+        while cursor is not None:
+            if cursor in seen:
+                raise MapError(f"cycle at folder {item['id']}")
+            seen.add(cursor)
+            cursor = by_id[cursor]["parent"]
+
+
+def _folder_tree(folders: list[dict], folder_id: str) -> set[str]:
+    children: dict[str | None, list[str]] = {}
+    for item in folders:
+        children.setdefault(item["parent"], []).append(item["id"])
+    gone: set[str] = set()
+    stack = [folder_id]
+    while stack:
+        current = stack.pop()
+        if current in gone:
+            continue
+        gone.add(current)
+        stack.extend(children.get(current, []))
+    return gone
 
 
 def load_catalog(directory: Path | None = None) -> dict:
@@ -736,13 +775,15 @@ def library_view(directory: Path | None = None) -> dict:
     return {"folders": catalog["folders"], "maps": rows}
 
 
-def add_folder(folder_id: str, name: str, directory: Path | None = None) -> dict:
+def add_folder(folder_id: str, name: str, directory: Path | None = None, parent: str | None = None) -> dict:
     folder = directory or maps_dir()
     catalog = load_catalog(folder)
     folder_id = check_id(folder_id, "folder id")
     if any(item["id"] == folder_id for item in catalog["folders"]):
         raise MapError("folder already exists")
-    catalog["folders"].append({"id": folder_id, "name": name})
+    if parent is not None:
+        parent = check_id(parent, "parent")
+    catalog["folders"].append({"id": folder_id, "name": name, "parent": parent})
     return save_catalog(catalog, folder)
 
 
@@ -756,15 +797,29 @@ def rename_folder(folder_id: str, name: str, directory: Path | None = None) -> d
     return save_catalog(catalog, folder)
 
 
+def set_folder_parent(folder_id: str, parent: str | None, directory: Path | None = None) -> dict:
+    folder = directory or maps_dir()
+    catalog = load_catalog(folder)
+    folder_id = check_id(folder_id, "folder id")
+    match = next((item for item in catalog["folders"] if item["id"] == folder_id), None)
+    if match is None:
+        raise MapError(f"unknown folder {folder_id}")
+    if parent is not None:
+        parent = check_id(parent, "parent")
+    match["parent"] = parent
+    return save_catalog(catalog, folder)
+
+
 def delete_folder(folder_id: str, directory: Path | None = None) -> dict:
     folder = directory or maps_dir()
     catalog = load_catalog(folder)
-    check_id(folder_id, "folder id")
+    folder_id = check_id(folder_id, "folder id")
     if not any(item["id"] == folder_id for item in catalog["folders"]):
         raise MapError(f"unknown folder {folder_id}")
-    catalog["folders"] = [item for item in catalog["folders"] if item["id"] != folder_id]
+    gone = _folder_tree(catalog["folders"], folder_id)
+    catalog["folders"] = [item for item in catalog["folders"] if item["id"] not in gone]
     catalog["placement"] = {
-        map_id: placed for map_id, placed in catalog["placement"].items() if placed != folder_id
+        map_id: placed for map_id, placed in catalog["placement"].items() if placed not in gone
     }
     return save_catalog(catalog, folder)
 

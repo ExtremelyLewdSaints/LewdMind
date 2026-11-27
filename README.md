@@ -42,7 +42,7 @@ Request lines still go to stdout. The same lines are appended to `lewdmind.log` 
 
 ## Library
 
-`/` lists every map. **New folder** adds a shelf. Each card can move a map into a folder or back to Unfiled. Deleting a folder does not delete its maps.
+`/` lists every map. **New folder** adds a top shelf. **New folder** on a shelf adds a folder inside it. The **Inside** menu moves a folder under another shelf, or back to the top. A folder cannot sit inside itself or inside one of its own folders. Each card can move a map into any folder or back to Unfiled. Deleting a folder also deletes the folders inside it. The map files stay and move to Unfiled.
 
 Folders live in `_library.json`, not in the map files. The stem `_library` is not a map id.
 
@@ -107,7 +107,7 @@ Rules a bot must keep:
 - No extra keys. At least one node, at most 400.
 - `updated` is a short timestamp. Prefer `YYYY-MM-DDTHH:MM:SS+09:00`. The server rewrites it on save.
 
-`_library.json` is `lewdmind-library/1`: `folders` are `{id, name}` (name 1..40), and `placement` maps a map id to a folder id. Omit a map to leave it unfiled.
+`_library.json` is `lewdmind-library/1`: `folders` are `{id, name, parent}` (name 1..40). `parent` is another folder id, or `null` for a top shelf. An older file may omit `parent`; that folder stays at the top. `placement` maps a map id to a folder id. Omit a map to leave it unfiled.
 
 The UI will not see a direct file edit until **Reload** (or a fresh page load). Saving the open page after that overwrites the file.
 
@@ -130,6 +130,7 @@ Same documents as the UI. From `~/projects/lewdmind`:
 ./start.sh attach legion viora ./note.txt
 ./start.sh detach-file legion viora fnote01
 ./start.sh folder-add night --name "Night notes"
+./start.sh folder-add dreams --name "Dreams" --parent night
 ./start.sh place legion --folder night
 ./start.sh place legion --clear
 ./start.sh folder-rename night --name "Night"
@@ -138,7 +139,7 @@ Same documents as the UI. From `~/projects/lewdmind`:
 ./start.sh delete-map night
 ```
 
-`add-node` prints the new node id. `attach` prints the new file id. `list` prints `id`, title, and `updated`, separated by tabs. `folder-delete` removes the shelf only.
+`add-node` prints the new node id. `attach` prints the new file id. `list` prints `id`, title, and `updated`, separated by tabs. `folders` prints `id`, name, and parent, separated by tabs. An empty parent is a top shelf. `folder-delete` removes that folder and every folder inside it. Map files stay and become unfiled.
 
 `python3 -m lewdmind` is the same entry as `./start.sh`.
 

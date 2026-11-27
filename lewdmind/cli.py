@@ -104,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     folder_add = sub.add_parser("folder-add")
     folder_add.add_argument("folder_id")
     folder_add.add_argument("--name", required=True)
+    folder_add.add_argument("--parent", default=None, help="Put this folder inside another folder")
     folder_rename = sub.add_parser("folder-rename")
     folder_rename.add_argument("folder_id")
     folder_rename.add_argument("--name", required=True)
@@ -201,10 +202,10 @@ def _run(args: argparse.Namespace) -> int:
     if cmd == "folders":
         view = library_view()
         for item in view["folders"]:
-            print(f"{item['id']}\t{item['name']}")
+            print(f"{item['id']}\t{item['name']}\t{item.get('parent') or ''}")
         return 0
     if cmd == "folder-add":
-        add_folder(args.folder_id, args.name)
+        add_folder(args.folder_id, args.name, parent=args.parent or None)
         print(args.folder_id)
         return 0
     if cmd == "folder-rename":

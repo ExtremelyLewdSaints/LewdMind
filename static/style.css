@@ -620,13 +620,24 @@ body.editor-mode #library { display: none; }
   margin: 0 auto;
 }
 
-.folder { margin-bottom: 28px; }
+.folder { margin-bottom: 22px; }
 
 .folder-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.folder-inside {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .folder-head h2 {

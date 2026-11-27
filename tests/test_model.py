@@ -31,10 +31,12 @@ from lewdmind.model import (
     delete_node,
     detach_file,
     library_view,
+    load_catalog,
     load_map,
     map_revision,
     place_map,
     save_map,
+    set_folder_parent,
     set_parent,
     set_text,
     validate,
@@ -199,6 +201,40 @@ class ModelTests(unittest.TestCase):
             self.assertIsNone(library_view(folder)["maps"][0]["folder"])
             delete_map("demo", folder)
             self.assertFalse((folder / "demo.json").exists())
+
+    def test_nested_folders_delete_together_and_keep_maps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            raw = {
+                "schema": "lewdmind-library/1",
+                "updated": "2026-11-22T10:00:00+09:00",
+                "folders": [{"id": "plain", "name": "Plain"}],
+                "placement": {},
+            }
+            (folder / "_library.json").write_text(json.dumps(raw), encoding="utf-8")
+            self.assertIsNone(load_catalog(folder)["folders"][0]["parent"])
+            create_map("rootmap", "Root map", folder)
+            create_map("childmap", "Child map", folder)
+            create_map("keep", "Keep", folder)
+            add_folder("shelf", "Shelf", folder)
+            add_folder("inner", "Inner", folder, parent="shelf")
+            add_folder("other", "Other", folder)
+            place_map("rootmap", "shelf", folder)
+            place_map("childmap", "inner", folder)
+            place_map("keep", "other", folder)
+            with self.assertRaises(MapError):
+                set_folder_parent("shelf", "inner", folder)
+            with self.assertRaises(MapError):
+                add_folder("lost", "Lost", folder, parent="missing")
+            delete_folder("shelf", folder)
+            view = library_view(folder)
+            self.assertEqual({item["id"] for item in view["folders"]}, {"plain", "other"})
+            placed = {row["id"]: row["folder"] for row in view["maps"]}
+            self.assertIsNone(placed["rootmap"])
+            self.assertIsNone(placed["childmap"])
+            self.assertEqual(placed["keep"], "other")
+            self.assertTrue((folder / "rootmap.json").is_file())
+            self.assertTrue((folder / "childmap.json").is_file())
 
     def test_english_sources(self):
         for path in ROOT.rglob("*"):

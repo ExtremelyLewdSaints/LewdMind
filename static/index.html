@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LewdMind</title>
   <link rel="icon" href="/static/favicon.svg?v=3" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/style.css?v=15">
+  <link rel="stylesheet" href="/static/style.css?v=16">
 </head>
 <body>
   <header>
@@ -113,6 +113,7 @@
       <label>Folder id
         <input id="folder-id" required maxlength="64" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}">
       </label>
+      <p id="folder-parent-hint" class="hint"></p>
       <p id="folder-error" class="error"></p>
       <menu>
         <button type="button" id="folder-cancel">Cancel</button>
@@ -120,6 +121,6 @@
       </menu>
     </form>
   </dialog>
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>

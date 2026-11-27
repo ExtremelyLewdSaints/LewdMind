@@ -30,6 +30,7 @@ from lewdmind.model import (
     rename_folder,
     save_map,
     seed_if_empty,
+    set_folder_parent,
     store_blob,
     validate,
 )
@@ -147,7 +148,12 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json()
             if not isinstance(body, dict):
                 raise MapError("body must be an object")
-            catalog = add_folder(str(body.get("id", "")), str(body.get("name", "")))
+            parent = body.get("parent")
+            if parent in (None, ""):
+                parent = None
+            elif not isinstance(parent, str):
+                raise MapError("parent must be a folder id")
+            catalog = add_folder(str(body.get("id", "")), str(body.get("name", "")), parent=parent)
             self._json(201, catalog)
             return
         file_match = MAP_FILES.fullmatch(path)
@@ -163,7 +169,19 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_json()
             if not isinstance(body, dict):
                 raise MapError("body must be an object")
-            catalog = rename_folder(folder_match.group(1), str(body.get("name", "")))
+            folder_id = folder_match.group(1)
+            catalog = None
+            if "parent" in body:
+                parent = body.get("parent")
+                if parent in (None, ""):
+                    parent = None
+                elif not isinstance(parent, str):
+                    raise MapError("parent must be a folder id")
+                catalog = set_folder_parent(folder_id, parent)
+            if "name" in body:
+                catalog = rename_folder(folder_id, str(body.get("name", "")))
+            if catalog is None:
+                raise MapError("folder update needs a name or a parent")
             self._json(200, catalog)
             return
         place_match = MAP_FOLDER.fullmatch(path)

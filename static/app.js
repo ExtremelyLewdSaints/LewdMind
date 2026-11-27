@@ -1233,6 +1233,60 @@ function freeFolderId(base) {
   return id;
 }
 
+function foldersByParent() {
+  const groups = new Map();
+  for (const folder of catalog.folders) {
+    const key = folder.parent || "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(folder);
+  }
+  return groups;
+}
+
+function orderedFolders() {
+  const groups = foldersByParent();
+  const ordered = [];
+  const walk = (parentId) => {
+    for (const folder of groups.get(parentId) || []) {
+      ordered.push(folder);
+      walk(folder.id);
+    }
+  };
+  walk("");
+  return ordered;
+}
+
+function folderDepth(folder) {
+  const byId = new Map(catalog.folders.map((item) => [item.id, item]));
+  let depth = 0;
+  let cursor = folder.parent || "";
+  const seen = new Set();
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor);
+    depth += 1;
+    const next = byId.get(cursor);
+    cursor = next && next.parent ? next.parent : "";
+  }
+  return depth;
+}
+
+function folderChoiceLabel(folder) {
+  return `${"— ".repeat(folderDepth(folder))}${folder.name}`;
+}
+
+function descendantIds(folderId) {
+  const groups = foldersByParent();
+  const ids = new Set();
+  const stack = (groups.get(folderId) || []).map((folder) => folder.id);
+  while (stack.length) {
+    const id = stack.pop();
+    if (ids.has(id)) continue;
+    ids.add(id);
+    for (const child of groups.get(id) || []) stack.push(child.id);
+  }
+  return ids;
+}
+
 function fillFolderPick(selected) {
   const pick = document.getElementById("new-folder-pick");
   pick.replaceChildren();
@@ -1240,10 +1294,10 @@ function fillFolderPick(selected) {
   none.value = "";
   none.textContent = "Unfiled";
   pick.append(none);
-  for (const folder of catalog.folders) {
+  for (const folder of orderedFolders()) {
     const option = document.createElement("option");
     option.value = folder.id;
-    option.textContent = folder.name;
+    option.textContent = folderChoiceLabel(folder);
     pick.append(option);
   }
   pick.value = selected && [...pick.options].some((option) => option.value === selected) ? selected : "";
@@ -1268,10 +1322,10 @@ function folderSelect(selected) {
   unfiled.value = "";
   unfiled.textContent = "Unfiled";
   select.append(unfiled);
-  for (const folder of catalog.folders) {
+  for (const folder of orderedFolders()) {
     const option = document.createElement("option");
     option.value = folder.id;
-    option.textContent = folder.name;
+    option.textContent = folderChoiceLabel(folder);
     select.append(option);
   }
   select.value = selected || "";
@@ -1311,9 +1365,10 @@ function mapCard(row) {
   return card;
 }
 
-function folderSection(folder, rows) {
+function folderSection(folder, rows, depth) {
   const section = document.createElement("section");
   section.className = "folder";
+  if (depth) section.style.marginLeft = `${Math.min(depth, 8) * 18}px`;
   const head = document.createElement("div");
   head.className = "folder-head";
   if (folder) head.dataset.folderHead = folder.id;
@@ -1321,10 +1376,37 @@ function folderSection(folder, rows) {
   title.textContent = folder ? folder.name : "Unfiled";
   head.append(title);
   if (folder) {
+    const inside = document.createElement("label");
+    inside.className = "folder-inside";
+    inside.append(document.createTextNode("Inside"));
+    const pick = document.createElement("select");
+    pick.setAttribute("aria-label", `Folder that contains ${folder.name}`);
+    const top = document.createElement("option");
+    top.value = "";
+    top.textContent = "Library";
+    pick.append(top);
+    const blocked = descendantIds(folder.id);
+    blocked.add(folder.id);
+    for (const candidate of orderedFolders()) {
+      if (blocked.has(candidate.id)) continue;
+      const option = document.createElement("option");
+      option.value = candidate.id;
+      option.textContent = folderChoiceLabel(candidate);
+      pick.append(option);
+    }
+    pick.value = folder.parent || "";
+    pick.addEventListener("change", () => {
+      setFolderParent(folder.id, pick.value).catch((error) => setStatus(error.message, "err"));
+    });
+    inside.append(pick);
     const rename = document.createElement("button");
     rename.type = "button";
     rename.textContent = "Rename";
     rename.addEventListener("click", () => beginRename(folder));
+    const nested = document.createElement("button");
+    nested.type = "button";
+    nested.textContent = "New folder";
+    nested.addEventListener("click", () => openFolderDialog(folder.id));
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "ghost";
@@ -1332,7 +1414,7 @@ function folderSection(folder, rows) {
     remove.addEventListener("click", () => {
       removeFolder(folder).catch((error) => setStatus(error.message, "err"));
     });
-    head.append(rename, remove);
+    head.append(inside, rename, nested, remove);
   }
   const add = document.createElement("button");
   add.type = "button";
@@ -1376,11 +1458,15 @@ async function renderLibrary() {
     for (const row of catalog.maps) grid.append(mapCard(row));
     board.append(grid);
   } else {
-    if (unfiled.length) board.append(folderSection(null, unfiled));
-    for (const folder of catalog.folders) {
-      const rows = catalog.maps.filter((row) => row.folder === folder.id);
-      board.append(folderSection(folder, rows));
-    }
+    if (unfiled.length) board.append(folderSection(null, unfiled, 0));
+    const walk = (parentId, depth) => {
+      for (const folder of foldersByParent().get(parentId) || []) {
+        const rows = catalog.maps.filter((row) => row.folder === folder.id);
+        board.append(folderSection(folder, rows, depth));
+        walk(folder.id, depth + 1);
+      }
+    };
+    walk("", 0);
   }
   setStatus("Library", "ok");
 }
@@ -1427,9 +1513,19 @@ function beginRename(folder) {
 }
 
 async function removeFolder(folder) {
-  const confirmed = window.confirm(`Delete folder "${folder.name}"? Maps stay, and move to Unfiled.`);
+  const nested = descendantIds(folder.id).size;
+  const inside = nested === 1 ? " and 1 folder inside it" : nested > 1 ? ` and ${nested} folders inside it` : "";
+  const confirmed = window.confirm(`Delete folder "${folder.name}"${inside}? Maps stay, and move to Unfiled.`);
   if (!confirmed) return;
   await api(`/api/folders/${encodeURIComponent(folder.id)}`, { method: "DELETE" });
+  await renderLibrary();
+}
+
+async function setFolderParent(folderId, parentId) {
+  await api(`/api/folders/${encodeURIComponent(folderId)}`, {
+    method: "PUT",
+    body: JSON.stringify({ parent: parentId || null }),
+  });
   await renderLibrary();
 }
 
@@ -1608,15 +1704,22 @@ const folderDialog = document.getElementById("folder-dialog");
 const folderName = document.getElementById("folder-name");
 const folderIdInput = document.getElementById("folder-id");
 let folderIdManual = false;
+let folderParent = null;
 
-document.getElementById("new-folder").addEventListener("click", () => {
+function openFolderDialog(parentId) {
   folderIdManual = false;
+  folderParent = parentId || null;
   folderName.value = "";
   folderIdInput.value = "";
   document.getElementById("folder-error").textContent = "";
+  const hint = document.getElementById("folder-parent-hint");
+  const parent = folderParent && catalog.folders.find((folder) => folder.id === folderParent);
+  hint.textContent = parent ? `Inside ${parent.name}.` : "At the top of the library.";
   folderDialog.showModal();
   folderName.focus();
-});
+}
+
+document.getElementById("new-folder").addEventListener("click", () => openFolderDialog(""));
 
 folderName.addEventListener("input", () => {
   if (folderIdManual) return;
@@ -1640,7 +1743,10 @@ document.getElementById("folder-form").addEventListener("submit", async (event) 
     return;
   }
   try {
-    await api("/api/folders", { method: "POST", body: JSON.stringify({ id, name }) });
+    await api("/api/folders", {
+      method: "POST",
+      body: JSON.stringify({ id, name, parent: folderParent }),
+    });
     folderDialog.close();
     await renderLibrary();
   } catch (error) {
